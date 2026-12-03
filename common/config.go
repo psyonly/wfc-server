@@ -50,6 +50,10 @@ type Config struct {
 
 	ServerName string `xml:"serverName,omitempty"`
 
+	// GtsStorage 决定第四世代 GTS 的寄放记录存在哪里。
+	// 留空或写 "postgres" 表示落库；写 "memory" 退回进程内实现（仅调试用）。
+	GtsStorage string `xml:"gtsStorage,omitempty"`
+
 	EventReporting EventReportingConfig `xml:"eventReporting"`
 }
 

@@ -1,11 +1,14 @@
 package gamestats
 
 import (
+	"context"
 	"encoding/gob"
 	"os"
 	"strings"
+	"time"
 	"wwfc/common"
 	"wwfc/database"
+	"wwfc/gamestats/gts"
 	"wwfc/gpcm"
 	"wwfc/logging"
 
@@ -43,6 +46,36 @@ var (
 	mutex               = deadlock.RWMutex{}
 )
 
+// selectGtsStore 决定 GTS 记录存在哪里。
+//
+// 默认落 PostgreSQL。config 里写 gtsStorage=memory 可以退回进程内实现，
+// 那是给本地调试用的：重启就丢档，线上不要这么配。
+func selectGtsStore(config common.Config) {
+	if config.GtsStorage == "memory" {
+		logging.Warn("GSTATS", "GTS storage is memory only; deposits will be lost on restart")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := db.EnsureGtsTables(ctx); err != nil {
+		// 这里不退回内存实现：建不出表说明数据库本身有问题，
+		// 悄悄换成内存会变成"能用但重启丢档"，比直接报错更难查。
+		logging.Error("GSTATS", "Failed to ensure GTS tables:", err)
+	}
+
+	gts.GtsStoreDefault = newPGGtsStore(&db)
+	logging.Notice("GSTATS", "GTS records are stored in PostgreSQL")
+
+	// 处理请求之前先把上次进程留下的中间态前滚：这些操作在客户端那边已经
+	// 落定（宝可梦已经从存档里删掉/写进去），丢掉就是数据不一致。
+	gts.RecoverPendingTrades()
+
+	// 之后再起回收循环：前滚本身会结算掉一批占位，先让它跑完。
+	startGtsLockReaper()
+}
+
 func StartServer(reload bool) {
 	// Get config
 	config := common.GetConfig()
@@ -54,6 +87,8 @@ func StartServer(reload bool) {
 
 	// Start SQL
 	db = database.Start(config)
+
+	selectGtsStore(config)
 
 	if reload {
 		// Load state
