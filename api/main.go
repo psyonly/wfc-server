@@ -39,4 +39,10 @@ func RegisterHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("/api/unban", HandleUnban)
 	mux.HandleFunc("/api/kick", HandleKick)
 	mux.HandleFunc("/api/baninfo", HandleBanInfo)
+
+	// GTS 控制台：只读的三个观测接口 + 一个单文件页面。
+	mux.HandleFunc("/api/gts/summary", HandleGtsSummary)
+	mux.HandleFunc("/api/gts/records", HandleGtsRecords)
+	mux.HandleFunc("/api/gts/trades", HandleGtsTrades)
+	mux.HandleFunc("/api/gts/ui", HandleGtsAdminPage)
 }
