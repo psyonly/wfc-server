@@ -67,6 +67,14 @@
      <databaseAddress>127.0.0.1</databaseAddress>
      <databaseName>wwfc</databaseName>
 
+     <!--
+          Where the Generation 4 GTS deposits are stored.
+          Leave empty (or set to "postgres") to keep them in the database,
+          so that they survive a restart. "memory" keeps them in the process
+          and is meant for local debugging only — everything is lost on restart.
+      -->
+     <gtsStorage>postgres</gtsStorage>
+
      <!-- Logging configuration -->
      <!-- Log verbosity
           0: No messages are logged.
