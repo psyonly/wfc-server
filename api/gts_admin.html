@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>GTS 控制台</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --border: #e2e5ea;
+    --text: #171a1f;
+    --dim: #6b7280;
+    --listed: #2563eb;
+    --reserved: #b45309;
+    --claimed: #047857;
+    --bad: #b91c1c;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116;
+      --panel: #161a20;
+      --border: #262c34;
+      --text: #e6e9ee;
+      --dim: #98a2b3;
+      --listed: #6ea8fe;
+      --reserved: #fbbf24;
+      --claimed: #34d399;
+      --bad: #f87171;
+      --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px 24px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .01em; }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  header .grow { flex: 1; }
+  header .meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--dim);
+    font-size: 12px;
+  }
+
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--dim); }
+  button:disabled { opacity: .45; cursor: default; }
+
+  input[type="text"], input[type="password"], input[type="number"] {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px;
+    width: 130px;
+  }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--listed); outline-offset: 1px; }
+
+  label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); cursor: pointer; }
+
+  /* 顶部数字卡：既是概览，也是筛选器 */
+  .cards { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .card {
+    flex: 1 1 132px;
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: var(--shadow);
+  }
+  .card .k { display: block; color: var(--dim); font-size: 12px; }
+  .card .v { display: block; font-size: 22px; font-weight: 620; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .card[data-state] { cursor: pointer; }
+  .card[data-state].on { border-color: var(--listed); box-shadow: inset 0 0 0 1px var(--listed); }
+  .card.static { cursor: default; }
+  .card.warn .v { color: var(--bad); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tabs button {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 8px 14px;
+    color: var(--dim);
+  }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--text); font-weight: 600; }
+
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+
+  .banner {
+    border: 1px solid var(--bad);
+    color: var(--bad);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--dim); background: color-mix(in srgb, var(--panel) 88%, var(--bg)); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: color-mix(in srgb, var(--panel) 92%, var(--bg)); }
+  td.empty { text-align: center; color: var(--dim); padding: 28px; }
+
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
+  .badge.listed { color: var(--listed); }
+  .badge.reserved { color: var(--reserved); }
+  .badge.claimed { color: var(--claimed); }
+
+  .species { display: inline-flex; align-items: center; gap: 8px; }
+  .species img { width: 40px; height: 40px; image-rendering: pixelated; }
+  /* “想要”那一栏是次要信息，图标小一号，避免跟“这只”抢视线 */
+  .species img.sm { width: 24px; height: 24px; }
+  /* 一行里混着图标和普通文字时，整行交给 flex 居中；
+     否则图标（inline-flex）的基线落在图片底边，旁边的文字会被拽下一截 */
+  .flow, .want { display: inline-flex; align-items: center; gap: 8px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  .dim { color: var(--dim); }
+  .cond { color: var(--dim); font-size: 12px; }
+  .reserver { color: var(--dim); font-size: 12px; margin-left: 6px; }
+  .arrow { color: var(--dim); }
+
+  .pager { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--border); color: var(--dim); font-size: 12px; }
+  .pager .grow { flex: 1; }
+
+  .hidden { display: none !important; }
+
+  footer { margin-top: 22px; color: var(--dim); font-size: 12px; line-height: 1.7; }
+
+  dialog {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 20px;
+    width: min(420px, 92vw);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h2 { margin: 0 0 6px; font-size: 16px; }
+  dialog p { margin: 0 0 14px; font-size: 13px; }
+  dialog input { width: 100%; margin-bottom: 16px; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>GTS 控制台</h1>
+  <span class="grow"></span>
+  <div class="meta">
+    <span id="status">尚未加载</span>
+    <label class="check"><input type="checkbox" id="auto"> 30 秒自动刷新</label>
+    <button id="refresh">刷新</button>
+    <button id="key">密钥</button>
+  </div>
+</header>
+
+<section class="cards">
+  <button class="card on" data-state=""><span class="k">全部记录</span><span class="v" id="c-total">–</span></button>
+  <button class="card" data-state="listed"><span class="k">在架</span><span class="v" id="c-listed">–</span></button>
+  <button class="card" data-state="reserved"><span class="k">占位中</span><span class="v" id="c-reserved">–</span></button>
+  <button class="card" data-state="claimed"><span class="k">待领取</span><span class="v" id="c-claimed">–</span></button>
+  <div class="card static"><span class="k">24 小时成交</span><span class="v" id="c-trades">–</span></div>
+  <div class="card static" id="pending-card" title="gts_pending 行数。正常情况下每次 finish 都会清空；长期大于 0 说明有请求半途而废。">
+    <span class="k">pending 残留</span><span class="v" id="c-pending">–</span>
+  </div>
+</section>
+
+<nav class="tabs">
+  <button data-tab="records" class="on">寄放记录</button>
+  <button data-tab="trades">成交流水</button>
+</nav>
+
+<section class="filters">
+  <input type="number" id="f-species" placeholder="种族号" min="1" max="493">
+  <input type="text" id="f-pid" placeholder="训练家 PID">
+  <label class="check"><input type="checkbox" id="f-reveal"> 显示完整 PID</label>
+  <button id="f-apply">应用筛选</button>
+  <button id="f-clear">清空</button>
+</section>
+
+<div id="banner" class="banner hidden"></div>
+
+<div class="panel" id="panel-records">
+  <table>
+    <thead>
+      <tr>
+        <th>状态</th>
+        <th>宝可梦</th>
+        <th>等级</th>
+        <th>想要</th>
+        <th>训练家</th>
+        <th title="服务器收到这条记录的时间">时长</th>
+      </tr>
+    </thead>
+    <tbody id="records-body"></tbody>
+  </table>
+  <div class="pager">
+    <span id="records-info">–</span>
+    <span class="grow"></span>
+    <button id="records-prev">上一页</button>
+    <button id="records-next">下一页</button>
+  </div>
+</div>
+
+<div class="panel hidden" id="panel-trades">
+  <table>
+    <thead>
+      <tr>
+        <th>时间</th>
+        <th>交换</th>
+        <th>想要</th>
+      </tr>
+    </thead>
+    <tbody id="trades-body"></tbody>
+  </table>
+  <div class="pager">
+    <span id="trades-info">–</span>
+    <span class="grow"></span>
+    <button id="trades-prev">上一页</button>
+    <button id="trades-next">下一页</button>
+  </div>
+</div>
+
+<footer>
+  只读页面。数据来自 <span class="mono">gts_records</span> / <span class="mono">gts_trade_log</span>，
+  每 30 秒最多刷新一次。<br>
+  不提供“强制取回 / 强制删除”：那会绕过交换的状态机（占位、pending、事务），让玩家存档与服务端立刻不一致。<br>
+  宝可梦图标由 jsDelivr 提供，取不到时只显示种族号。
+</footer>
+
+<dialog id="key-dialog">
+  <form method="dialog">
+    <h2>访问密钥</h2>
+    <p class="dim">与 <span class="mono">/api/*</span> 用的是同一个 secret，只存在这台机器的 localStorage 里。</p>
+    <input type="password" id="key-input" placeholder="API secret" autocomplete="off">
+    <div class="row">
+      <button value="cancel">取消</button>
+      <button value="save" id="key-save">保存并刷新</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  var SECRET_KEY = "wfc.gts.secret";
+  var PAGE_SIZE = 50;
+
+  var state = {
+    secret: localStorage.getItem(SECRET_KEY) || "",
+    tab: "records",
+    filter: { state: "", species: "", pid: "", reveal: false },
+    offset: { records: 0, trades: 0 },
+    total: { records: 0, trades: 0 }
+  };
+
+  var STATE_LABEL = { listed: "在架", reserved: "占位中", claimed: "待领取" };
+  var GENDER_ICON = { 1: "♂", 2: "♀", 3: "—" };
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function fmtAge(seconds) {
+    if (seconds == null) return "—";
+    if (seconds < 5) return "刚刚";
+    if (seconds < 60) return Math.floor(seconds) + " 秒前";
+    if (seconds < 3600) return Math.floor(seconds / 60) + " 分钟前";
+    if (seconds < 86400) return Math.floor(seconds / 3600) + " 小时前";
+    return Math.floor(seconds / 86400) + " 天前";
+  }
+
+  // size 传 "sm" 时用二号尺寸（“想要”那一栏），不给就用主尺寸。
+  function sprite(species, size) {
+    if (!species) return "";
+    var url = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/" + species + ".png";
+    return "<img" + (size === "sm" ? ' class="sm"' : "") +
+      ' src="' + url + '" alt="" loading="lazy" onerror="this.remove()">';
+  }
+
+  async function api(path, params) {
+    var query = new URLSearchParams(params || {});
+    query.set("secret", state.secret);
+
+    var res = await fetch(path + "?" + query.toString(), { cache: "no-store" });
+    if (res.status === 401 || res.status === 403) {
+      var authError = new Error("auth");
+      authError.auth = true;
+      throw authError;
+    }
+    if (!res.ok) {
+      var message = "HTTP " + res.status;
+      try {
+        var body = await res.json();
+        if (body && body.error) message = body.error;
+      } catch (ignored) { /* 非 JSON 响应，保留状态码 */ }
+      throw new Error(message);
+    }
+    return res.json();
+  }
+
+  function setStatus(text) { $("status").textContent = text; }
+
+  function showBanner(text) {
+    var banner = $("banner");
+    banner.textContent = text;
+    banner.classList.remove("hidden");
+  }
+
+  function hideBanner() { $("banner").classList.add("hidden"); }
+
+  async function loadSummary() {
+    var data = await api("/api/gts/summary");
+    $("c-total").textContent = data.total;
+    $("c-listed").textContent = data.listed;
+    $("c-reserved").textContent = data.reserved;
+    $("c-claimed").textContent = data.claimed;
+    $("c-trades").textContent = data.trades_24h;
+    $("c-pending").textContent = data.pending;
+    $("pending-card").classList.toggle("warn", data.pending > 0);
+  }
+
+  async function loadRecords() {
+    var params = { limit: PAGE_SIZE, offset: state.offset.records };
+    if (state.filter.state) params.state = state.filter.state;
+    if (state.filter.species) params.species = state.filter.species;
+    if (state.filter.pid) params.pid = state.filter.pid;
+    if (state.filter.reveal) params.reveal = "1";
+
+    var data = await api("/api/gts/records", params);
+    state.total.records = data.total;
+    renderRecords(data);
+  }
+
+  async function loadTrades() {
+    var params = { limit: PAGE_SIZE, offset: state.offset.trades };
+    if (state.filter.pid) params.pid = state.filter.pid;
+    if (state.filter.reveal) params.reveal = "1";
+
+    var data = await api("/api/gts/trades", params);
+    state.total.trades = data.total;
+    renderTrades(data);
+  }
+
+  function wantsText(wants) {
+    if (!wants || !wants.species) return '<span class="dim">—</span>';
+    var cond = [];
+    if (wants.gender && wants.gender !== 3) cond.push(GENDER_ICON[wants.gender] || "?");
+    if (wants.min_level || wants.max_level) {
+      cond.push((wants.min_level || 1) + "–" + (wants.max_level || 100) + " 级");
+    }
+    return '<span class="want"><span class="species">' + sprite(wants.species, "sm") +
+      "<span>#" + wants.species + "</span></span>" +
+      (cond.length ? '<span class="cond">' + esc(cond.join(" ")) + "</span>" : "") +
+      "</span>";
+  }
+
+  function renderRecords(data) {
+    var body = $("records-body");
+    if (!data.items.length) {
+      body.innerHTML = '<tr><td class="empty" colspan="6">没有符合条件的记录</td></tr>';
+    } else {
+      body.innerHTML = data.items.map(function (item) {
+        var title = [];
+        title.push("记录写入：" + (item.deposited_at || "未知") + "（服务器时间）");
+        if (item.deposited_clock) title.push("玩家主机时钟：" + item.deposited_clock);
+        if (item.country) title.push("国家码：" + item.country);
+        if (item.trainer_ot) title.push("OT：" + item.trainer_ot);
+        if (item.decode_error) title.push("原文解码失败：" + item.decode_error);
+        if (item.reserved_by) title.push("被 " + item.reserved_by + " 占用");
+
+        var warn = item.decode_error ? ' <span class="dim" title="' + esc(item.decode_error) + '">⚠</span>' : "";
+        var reserver = item.reserved_by
+          ? '<span class="reserver" title="这只记录正被该训练家临时占用，5 分钟内别人换不走">被 ' + esc(item.reserved_by) + " 占用</span>"
+          : "";
+
+        return "<tr>" +
+          '<td><span class="badge ' + esc(item.state) + '">' + esc(STATE_LABEL[item.state] || item.state) + "</span>" + reserver + "</td>" +
+          '<td><span class="species">' + sprite(item.species) + "<span>#" + item.species + warn + "</span></span></td>" +
+          '<td class="mono">Lv.' + item.level + " " + (GENDER_ICON[item.gender] || "") + "</td>" +
+          "<td>" + wantsText(item.wants) + "</td>" +
+          '<td class="mono" title="' + esc(title.join(" · ")) + '">' + esc(item.owner_pid) + "</td>" +
+          '<td class="dim" title="' + esc(item.deposited_at || "") + '">' + fmtAge(item.age_seconds) + "</td>" +
+          "</tr>";
+      }).join("");
+    }
+
+    var from = data.offset + 1;
+    var to = data.offset + data.items.length;
+    $("records-info").textContent = data.total
+      ? "第 " + from + "–" + to + " 条，共 " + data.total + " 条"
+      : "共 0 条";
+    $("records-prev").disabled = data.offset <= 0;
+    $("records-next").disabled = data.offset + PAGE_SIZE >= data.total;
+  }
+
+  function renderTrades(data) {
+    var body = $("trades-body");
+    if (!data.items.length) {
+      body.innerHTML = '<tr><td class="empty" colspan="3">还没有成交记录</td></tr>';
+    } else {
+      body.innerHTML = data.items.map(function (item) {
+        var given = "#" + item.species + (item.level ? " Lv." + item.level : "") +
+          (GENDER_ICON[item.gender] ? " " + GENDER_ICON[item.gender] : "");
+        return "<tr>" +
+          '<td class="dim" title="流水 #' + item.id + '">' + fmtAge(item.age_seconds) + "</td>" +
+          "<td>" +
+            '<span class="flow">' +
+              '<span class="mono">' + esc(item.initiator_pid) + "</span>" +
+              '<span class="arrow">交出</span>' +
+              '<span class="species">' + sprite(item.species) + "<span>" + esc(given) + "</span></span>" +
+              '<span class="arrow">→</span>' +
+              '<span class="mono">' + esc(item.target_pid) + "</span>" +
+            "</span>" +
+          "</td>" +
+          "<td>" + wantsText({ species: item.wanted_species }) + "</td>" +
+          "</tr>";
+      }).join("");
+    }
+
+    var from = data.offset + 1;
+    var to = data.offset + data.items.length;
+    $("trades-info").textContent = data.total
+      ? "第 " + from + "–" + to + " 条，共 " + data.total + " 条"
+      : "共 0 条";
+    $("trades-prev").disabled = data.offset <= 0;
+    $("trades-next").disabled = data.offset + PAGE_SIZE >= data.total;
+  }
+
+  var busy = false;
+
+  async function refresh() {
+    if (busy) return;
+    if (!state.secret) {
+      openKeyDialog();
+      return;
+    }
+
+    busy = true;
+    try {
+      await loadSummary();
+      if (state.tab === "records") await loadRecords();
+      else await loadTrades();
+
+      hideBanner();
+      setStatus("已更新 " + new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+    } catch (err) {
+      if (err.auth) {
+        showBanner("密钥无效或未填写，请点右上角「密钥」重新输入。");
+        stopAuto();
+        openKeyDialog();
+      } else {
+        showBanner("读取失败：" + err.message);
+        setStatus("加载失败");
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---- 交互 ----
+
+  $("refresh").addEventListener("click", refresh);
+
+  document.querySelectorAll(".card[data-state]").forEach(function (card) {
+    card.addEventListener("click", function () {
+      state.filter.state = card.dataset.state;
+      state.offset.records = 0;
+      document.querySelectorAll(".card[data-state]").forEach(function (other) {
+        other.classList.toggle("on", other === card);
+      });
+      switchTab("records");
+      refresh();
+    });
+  });
+
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll(".tabs button").forEach(function (button) {
+      button.classList.toggle("on", button.dataset.tab === tab);
+    });
+    $("panel-records").classList.toggle("hidden", tab !== "records");
+    $("panel-trades").classList.toggle("hidden", tab !== "trades");
+  }
+
+  document.querySelectorAll(".tabs button").forEach(function (button) {
+    button.addEventListener("click", function () {
+      switchTab(button.dataset.tab);
+      refresh();
+    });
+  });
+
+  $("f-apply").addEventListener("click", function () {
+    state.filter.species = $("f-species").value.trim();
+    state.filter.pid = $("f-pid").value.trim();
+    state.filter.reveal = $("f-reveal").checked;
+    state.offset.records = 0;
+    state.offset.trades = 0;
+    refresh();
+  });
+
+  $("f-clear").addEventListener("click", function () {
+    $("f-species").value = "";
+    $("f-pid").value = "";
+    $("f-reveal").checked = false;
+    state.filter.species = "";
+    state.filter.pid = "";
+    state.filter.reveal = false;
+    state.offset.records = 0;
+    state.offset.trades = 0;
+    refresh();
+  });
+
+  ["f-species", "f-pid"].forEach(function (id) {
+    $(id).addEventListener("keydown", function (event) {
+      if (event.key === "Enter") $("f-apply").click();
+    });
+  });
+
+  $("records-prev").addEventListener("click", function () {
+    state.offset.records = Math.max(0, state.offset.records - PAGE_SIZE);
+    refresh();
+  });
+  $("records-next").addEventListener("click", function () {
+    state.offset.records += PAGE_SIZE;
+    refresh();
+  });
+  $("trades-prev").addEventListener("click", function () {
+    state.offset.trades = Math.max(0, state.offset.trades - PAGE_SIZE);
+    refresh();
+  });
+  $("trades-next").addEventListener("click", function () {
+    state.offset.trades += PAGE_SIZE;
+    refresh();
+  });
+
+  // ---- 密钥 ----
+
+  var dialog = $("key-dialog");
+
+  function openKeyDialog() {
+    $("key-input").value = state.secret;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    $("key-input").focus();
+  }
+
+  $("key").addEventListener("click", openKeyDialog);
+
+  dialog.addEventListener("close", function () {
+    if (dialog.returnValue !== "save") return;
+
+    state.secret = $("key-input").value.trim();
+    if (state.secret) localStorage.setItem(SECRET_KEY, state.secret);
+    else localStorage.removeItem(SECRET_KEY);
+
+    state.offset.records = 0;
+    state.offset.trades = 0;
+    refresh();
+  });
+
+  // ---- 自动刷新 ----
+
+  var timer = null;
+
+  function startAuto() {
+    stopAuto();
+    timer = setInterval(function () {
+      if (document.visibilityState === "visible") refresh();
+    }, 30000);
+  }
+
+  function stopAuto() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    $("auto").checked = false;
+  }
+
+  $("auto").addEventListener("change", function () {
+    if ($("auto").checked) {
+      startAuto();
+      refresh();
+    } else {
+      stopAuto();
+    }
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
